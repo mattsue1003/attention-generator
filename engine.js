@@ -81,6 +81,34 @@ const hold = (p, t) => { const l = p.at(-1); if (t > l[0]) p.push([t, l[1], l[2]
 const lead = (b, text, key, to) => [T('提示字', text, b.w * .08, b.h * .1, b.w * .84, b.h * .22, b.h * .15, { one:true, color:'@ink', anim:'pop', to }), P('提示圖', key, (b.w - b.h * .56) / 2, b.h * .36, b.h * .56, b.h * .56, { anim:'pop', from:.2, to })];
 const sceneEl = (b, to) => A.scene ? [P('場景', A.scene, 0, 0, b.w, b.h, { anim:'none', ...(to ? { to } : {}) })] : [R('場景', 0, 0, b.w, b.h, { r:36, fill:'@soft', ...(to ? { to } : {}) })];
 
+/* 盯緊它（長者標準、挑戰）：四種題型輪流，同一份教案不會連續兩題一樣 */
+const TRACK = ['multi', 'color', 'swap', 'hide'];
+function trackMode(r, c){ if (c.i == null) return pick(r, TRACK); const q = rng(`${c.seed}/盯緊它/${c.lv}`); let bag = [], last; for (let k = 0; k <= c.i; k++) { if (!bag.length) bag = [...TRACK]; last = other(q, bag, last); bag = bag.filter(v => v !== last); } return last; }
+function trackHard(r, b, c){
+  const hard = c.lv === 2, mode = trackMode(r, c), n = mode === 'hide' ? (hard ? 7 : 6) : hard ? 8 : 6, m = mode === 'multi' || mode === 'color' ? (hard ? 3 : 2) : mode === 'hide' && hard ? 2 : 1, steps = hard ? 9 : 7, d0 = (hard ? .98 : 1.15) * pace(c), cols = 6, N = cols * 3, z = 150, key = pick(r, pool(c).filter(v => v !== '眼鏡')), reach = hard ? 1000 : 780, idle = Array(n).fill(0);
+  const cov = mode === 'hide' ? (hard ? pick(r, [[1, 4], [1, 3], [2, 4]]) : [int(r, 1, 4)]) : [], cw = b.w / cols, free = [...Array(N).keys()].filter(v => !cov.includes(v % cols));
+  const G = cells({ w:b.w, h:b.h - 20, x:0, y:10 }, N, cols).map(q => [q.x + (q.w - z) / 2 + (r() - .5) * 70, q.y + (q.h - z) / 2 + (r() - .5) * 24]);
+  const far = (F, Z) => { for (let k = 0; k <= 20; k++) { const q = F.map((f, i) => [G[f][0] + (G[Z[i]][0] - G[f][0]) * k / 20, G[f][1] + (G[Z[i]][1] - G[f][1]) * k / 20]); for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) if (Math.hypot(q[i][0] - q[j][0], q[i][1] - q[j][1]) < z * .72) return false; } return true; };
+  const chase = mode === 'swap' ? 2 : m, half = Math.ceil(steps / 2), st = some(r, free, n), path = st.map(() => [[0, 0, 0]]), els = [], cues = []; let at = [...st], t = 3.6, chg = null, t0 = t;
+  for (let s = 0; s < steps; s++) {
+    if (mode === 'swap' && s === half) { chg = { t:t + .2, to:t + 3, p:G[at[1]] }; cues.push([t + .2, 'alert']); t += 3.2; }
+    let nx = null; for (let k = 0; k < 1500 && !nx; k++) { const go = shuffle(r, [...Array(n).keys()]).slice(0, Math.max(3, n - int(r, 1, 3) - Math.floor(k / 400))), q = [...at], spare = shuffle(r, free.filter(v => !at.includes(v) || go.includes(at.indexOf(v)))); go.forEach((i, j) => { q[i] = spare[j]; });
+      if (![...Array(chase).keys()].some(i => q[i] !== at[i]) || [...Array(chase).keys()].some(i => q[i] === at[i] && (idle[i] || s === half && mode === 'swap')) || q.some((v, i) => Math.hypot(G[v][0] - G[at[i]][0], G[v][1] - G[at[i]][1]) > reach) || s === steps - 1 && q.slice(0, chase).some((v, i) => v === st[i]) || !far(at, q)) continue; nx = q; }
+    if (!nx) continue; const d = d0 * (1.12 - .3 * s / (steps - 1));
+    nx.forEach((v, i) => { idle[i] = v === at[i] ? idle[i] + 1 : 0; if (v === at[i]) return; hold(path[i], t); glide(path[i], t, d, G[at[i]][0] - G[st[i]][0], G[at[i]][1] - G[st[i]][1], G[v][0] - G[st[i]][0], G[v][1] - G[st[i]][1], 0, 5); }); at = nx; t += d; }
+  t += .3; const ord = [...at.keys()].sort((i, j) => at[i] - at[j]), no = i => ord.indexOf(i) + 1, box = (g, i) => [g[i][0], g[i][1], z, z], ends = at.map(v => G[v]), from = st.map(v => G[v]), CO = ['紅', '藍', '黃'], chip = (id, k, [x, y], o) => T(id, k, x + z - 46, y - 8, 64, 64, 42, { fill:COLORS[k], color:k === '黃' ? '#1d1d27' : '#ffffff', r:32, pad:2, anim:'pop', ...o });
+  els.push(R('場地', 0, 0, b.w, b.h, { r:36, fill:'@panel' }), ...st.map((s, i) => P('夥伴' + (i + 1), key, ...box(from, i), { anim:'none', path:path[i] })));
+  cov.forEach((v, i) => [0, 1].forEach(j => els.push(P('遮窗' + (i * 2 + j + 1), '窗板', v * cw, j * b.h / 2, cw, b.h / 2, { stretch:true, anim:'fade', from:2.6, to:t - .25 }))));
+  const who = mode === 'color' ? int(r, 0, m - 1) : 0;
+  for (let i = 0; i < m; i++) { const o = { from:.5 + i * .25, to:3.4 }; els.push(ring('記住' + (i + 1), box(from, i), { ...o, ...(mode === 'color' ? { stroke:COLORS[CO[i]] } : {}) })); if (mode === 'color') els.push(chip('框色' + (i + 1), CO[i], from[i], o)); }
+  if (chg) els.push(ring('換框', [...chg.p, z, z], { from:chg.t, to:chg.to }), T('換目標', '換！改盯現在有框的', 200, 675, 1540, 166, 92, { ...TAG, one:true, r:30, anim:'pop', from:chg.t, to:chg.to }));
+  els.push(...at.map((_, i) => T('編號' + (i + 1), String(no(i)), ends[i][0] - 10, ends[i][1] - 8, 72, 72, 50, { fill:'@accent', color:'#ffffff', r:36, pad:2, anim:'pop', from:t })));
+  const hit = mode === 'swap' ? [1] : mode === 'color' ? [who] : [...Array(m).keys()], win = hit.map(no).sort((x, y) => x - y);
+  els.push(...hit.map((i, j) => ring('正解' + (j + 1), box(ends, i), { ans:true, ...(mode === 'color' ? { stroke:COLORS[CO[who]] } : {}) })));
+  const cn = ['', '', '兩', '三'][m];
+  return { els, show:t, cues, cue:mode === 'color' ? `分清楚${CO.slice(0, m).join('、')}框` : mode === 'swap' ? '盯緊它，中途會換目標' : mode === 'hide' ? `它會躲到窗戶後面${m > 1 ? `，盯緊${cn}個` : ''}` : `盯緊有框的${cn}個`, ask:mode === 'color' ? `${CO[who]}框的是哪一個？` : mode === 'swap' ? '後來有框的是哪一個？' : m > 1 ? `剛剛有框的是哪${cn}個？` : '剛剛有框的是哪一個？', answer:win.length > 2 ? win.join('、') + ' 號' : win.map(v => v + ' 號').join('和 '), sig:mode + key + win.join() + at.join() };
+}
+
 /* ---------- 玩法 ----------
    make(r, box, cfg) → { els, show, ask, answer, sig, cue?, cues? }；show＝動畫演完、開始作答的時間，ans＝公布答案才出現 */
 const TYPES = {
@@ -99,8 +127,9 @@ const TYPES = {
         ...Array.from({ length:n }, (_, i) => T('號碼' + (i + 1), String(i + 1), slot(i) - 40, b.h - 86, 80, 80, 56, { fill:'@accent', color:'#ffffff', r:40, pad:2, anim:'pop', from:t })),
         ...fin.map((f, i) => P('答案物' + (i + 1), G[i], slot(f) - gz / 2, y + z - gz - 8, gz, gz, { ans:true, anim:'pop', from:.25 })), ...Array.from({ length:n }, (_, i) => P('打開' + (i + 1), V, slot(i) - z / 2, fin.includes(i) ? y - up : y, z, z, { ans:true, anim:'none' }))];
       return { els, show:t, cue:two ? `盯緊${nm(G[0])}和${nm(G[1])}` : `盯緊${nm(G[0])}`, ask:`${nm(G[ask])}在第幾個？`, answer:`第 ${fin[ask] + 1} 個`, sig:`${fin[ask]}${prev}${two}`, cues:[[3, 'pop']] }; } },
-  track:{ tag:'持續性注意力', name:{ elder:'盯緊它', kid:'跟緊小夥伴', idd:'跟著它看' }, rule:'記住有框的那個，它會混進大家裡面', steps:['記住有框的', '眼睛一直跟著', '說出是幾號'], tip:'提醒大家身體坐正、用眼睛跟，不用手指。跟丟時先選一個，公布答案後再看一次。',
-    make(r, b, c){ const n = c.demo ? 3 : by(c, [3, 5, 6], [4, 5, 7], [2, 3, 4]), m = c.demo ? 1 : by(c, [1, 1, 2], [1, 2, 2], [1, 1, 1]), steps = c.demo ? 2 : by(c, [3, 5, 6], [4, 5, 7], [2, 3, 4]), d = [1.5, 1.25, 1.02][c.lv] * pace(c), key = pick(r, pool(c)), z = n > 5 ? 190 : n > 4 ? 215 : 250, cols = n > 4 ? 5 : 4;
+  track:{ tag:'持續性注意力', name:{ elder:'盯緊它', kid:'跟緊小夥伴', idd:'跟著它看' }, rule:c => c.aud === 'elder' && c.lv ? '盯緊有框的，它會躲起來，也可能中途換目標' : '記住有框的那個，它會混進大家裡面', steps:['記住有框的', '眼睛一直跟著', '說出是幾號'], tip:'提醒大家身體坐正、用眼睛跟，不用手指。跟丟時先選一個，公布答案後再看一次。',
+    make(r, b, c){ if (c.aud === 'elder' && c.lv && !c.demo) return trackHard(r, b, c);
+      const n = c.demo ? 3 : by(c, [3, 5, 6], [4, 5, 7], [2, 3, 4]), m = c.demo ? 1 : by(c, [1, 1, 2], [1, 2, 2], [1, 1, 1]), steps = c.demo ? 2 : by(c, [3, 5, 6], [4, 5, 7], [2, 3, 4]), d = [1.5, 1.25, 1.02][c.lv] * pace(c), key = pick(r, pool(c)), z = n > 5 ? 190 : n > 4 ? 215 : 250, cols = n > 4 ? 5 : 4;
       const G = cells({ w:b.w - 60, h:b.h - 90, x:30, y:10 }, cols * 2, cols).map(q => [q.x + (q.w - z) / 2 + (r() - .5) * (q.w - z) * .5, q.y + (q.h - z) / 2 + (r() - .5) * 20]), far = (F, Z) => { for (let k = 0; k <= 20; k++) { const q = F.map((f, i) => [G[f][0] + (G[Z[i]][0] - G[f][0]) * k / 20, G[f][1] + (G[Z[i]][1] - G[f][1]) * k / 20]); for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) if (Math.hypot(q[i][0] - q[j][0], q[i][1] - q[j][1]) < z * .66) return false; } return true; };
       let at = some(r, [...Array(cols * 2).keys()], n); const st = [...at], path = st.map(() => [[0, 0, 0]]); let t = 3.4;
       for (let s = 0; s < steps; s++) { let nx = null; for (let k = 0; k < 400 && !nx; k++) { const q = some(r, [...Array(cols * 2).keys()], n); if (q.filter((v, i) => v !== at[i]).length >= Math.ceil(n * .6) && q.slice(0, m).some((v, i) => v !== at[i]) && (s < steps - 1 || q.slice(0, m).every((v, i) => v !== st[i])) && far(at, q)) nx = q; } if (!nx) { const free = [...Array(cols * 2).keys()].filter(v => !at.includes(v)); nx = at; for (const f of shuffle(r, free)) { const q = [f, ...at.slice(1)]; if (far(at, q)) { nx = q; break; } } }
@@ -185,12 +214,14 @@ function buildDeck(cfg){
   if (cfg.info) add(infoPage(cfg, ty, D));
   if (cfg.rules) add(rulePage(cfg, ty, D, name, gen));
   for (let i = 0; i < cfg.count; i++) {
-    const last = cfg.count > 2 && i === cfg.count - 1, up = cfg.ramp && cfg.lv > 0 && cfg.aud !== 'idd' && cfg.count > 1 ? i / (cfg.count - 1) : 0, q = gen('q' + i, { ...cfg, fast:1 - .28 * up }), who = whoAt(cfg, i), think = q.self ? q.show + 1.2 : Math.max(q.show + cfg.sec, (q.hide || 0) + 2), x0 = 90, y0 = 165;
+    const last = cfg.count > 2 && i === cfg.count - 1, up = cfg.ramp && cfg.lv > 0 && cfg.aud !== 'idd' && cfg.count > 1 ? i / (cfg.count - 1) : 0, q = gen('q' + i, { ...cfg, i, fast:1 - (ty === 'track' && cfg.aud === 'elder' ? .15 : .28) * up }), who = whoAt(cfg, i), think = q.self ? q.show + 1.2 : Math.max(q.show + cfg.sec, (q.hide || 0) + 2), x0 = 90, y0 = 165;
     const els = [T('玩法', q.cue || name, 90, 32, 1190, 112, 76, { align:'left', one:true, color:'@ink', anim:'none' }), T('題號', last ? '最後一題' : `${i + 1} / ${cfg.count}`, 1590, 42, 240, 92, 46, { one:true, align:'right', color:last ? '@accent' : '@sub', anim:'none', bold:last })];
     for (const e of q.els) { const { ans, ...o } = e; els.push({ ...o, x:e.x + x0, y:e.y + y0, ...(ans ? { when:'a' } : {}) }); }
+    const say = els.findIndex(e => e.id === '換目標'), late = say < 0 ? [] : els.splice(say, 1);
     if (who) els.push(T('輪到誰', who, 1290, 44, 290, 88, 48, { fill:'@accent', color:'#ffffff', r:44, anim:'pop' }));
     els.push(person('帶領人', ['看'], 90, 832, 180, 196, { when:'q' }), person('拍手人', ['開', '拍'], 90, 832, 180, 196, { when:'a' }), T('專心看', ['change', 'light', 'shadow'].includes(ty) ? '仔細看，記下來' : ty === 'switch' ? '大聲說出來' : ty === 'go' ? '準備好你的手' : '眼睛看這裡', 290, 840, 1540, 166, 76, { when:'q', fill:'@soft', color:'@sub', bold:false, r:30, anim:'none', to:q.show }), T('問題', q.ask, 290, 840, 1540, 166, 96, { one:true, when:'q', ...TAG, r:30, anim:'pop', from:q.show }), T('答案', q.answer, 290, 840, 1540, 166, 104, { one:true, when:'a', fill:'@accent', color:'#ffffff', r:30, anim:'pop' }),
       R('倒數條底', 90, 1036, 1740, 18, { r:9, fill:'@line', when:'q' }), { id:'倒數條', type:'bar', x:90, y:1036, w:1740, h:18, r:9, fill:'@accent', when:'q', anim:'none' });
+    els.push(...late);
     add({ key:`${base}/q${i}`, kind:'q', ty, name:`${name} ${i + 1}`, think, ans:Math.max(cfg.ans, q.self ? 6 : 0), dur:think + Math.max(cfg.ans, q.self ? 6 : 0), last, cues:q.cues || [], els, note:`規則：${val(D.rule, cfg)}\n問題：${q.ask}\n答案：${q.answer}\n練習重點：${D.tag}\n帶領提示：${D.tip}` });
   }
   if (cfg.end) add({ key:'end/' + cfg.aud, kind:'end', name:'結尾', dur:6, els:endEls(cfg) });
