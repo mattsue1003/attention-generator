@@ -32,8 +32,8 @@ const BASE = { lv:1, ramp:true, sec:10, ans:4, count:8, who:'all', teams:['A 隊
 const TITLE = { elder:'眼睛看仔細', kid:'專心小偵探', idd:'一起專心看' };
 const defOf = k => ({ ...structuredClone(BASE), ...AUD[k].def, aud:k, types:[AUD[k].types[0]], title:TITLE[k] });
 const KEY = 'attention-lesson-v1-';
-/* 三種對象各自記住設定 */
-const load = k => { const c = defOf(k); try { Object.assign(c, JSON.parse(localStorage.getItem(KEY + k) || '{}')); } catch (_) {} c.aud = k; if (c.music !== 'off' && !MUSIC[c.music]) c.music = AUD[k].def.music; c.manual = false; c.types = c.types.filter(t => AUD[k].types.includes(t)).slice(0, 1); if (!c.types.length) c.types = [AUD[k].types[0]]; return c; };
+/* 三種對象各自記住設定；沒有 mv 的舊設定若還是舊預設曲，就改用新的預設曲 */
+const load = k => { const c = defOf(k); try { const s = JSON.parse(localStorage.getItem(KEY + k) || '{}'); if (!s.mv && s.music === { kid:'riley', idd:'warm' }[k]) delete s.music; Object.assign(c, s); } catch (_) {} c.aud = k; c.mv = 2; if (c.music !== 'off' && !musicFor(k).includes(c.music)) c.music = AUD[k].def.music; c.manual = false; c.types = c.types.filter(t => AUD[k].types.includes(t)).slice(0, 1); if (!c.types.length) c.types = [AUD[k].types[0]]; return c; };
 let C = load('elder');
 let saveT, warned = false; const save = () => { clearTimeout(saveT); const k = C.aud, v = JSON.stringify(C); saveT = setTimeout(() => { try { if (document.body.dataset.aud) localStorage.setItem(KEY + k, v); } catch (_) { if (!warned) { warned = true; toast('圖片太多，重新整理後可能不會保留，請先下載'); } } }, 300); };
 const toast = m => { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 4200); };
@@ -87,8 +87,8 @@ function bgm(){
   if (bg) { const v = want ? bgmVol(C) : 0; if (v !== bg.v) { bg.v = v; bg.g.gain.cancelScheduledValues(ac.currentTime); bg.g.gain.setTargetAtTime(v, ac.currentTime, want ? .15 : .1); } }
 }
 const pickMusic = k => { set({ music:k }); trial = k === 'off' || playing ? 0 : performance.now() + 8000; if (trial) actx(); };
-$('music').append(...[...Object.entries(MUSIC).map(([k, [n]]) => [k, n]), ['off', '不要音樂']].map(([k, n]) => { const b = mk('button', { type:'button', textContent:n, onclick:() => pickMusic(k) }); b.dataset.v = k; return b; }));
-$('mvol').oninput = e => set({ mvol:+e.target.value }); let lastM = MUSIC[C.music] ? C.music : 'funk'; $('mus').onchange = e => { if (!e.target.checked) lastM = C.music; set({ music:e.target.checked ? lastM : 'off' }); };
+const makeMusic = () => $('music').replaceChildren(...[...musicFor(C.aud).map(k => [k, MUSIC[k][0]]), ['off', '不要音樂']].map(([k, n]) => { const b = mk('button', { type:'button', textContent:n, onclick:() => pickMusic(k) }); b.dataset.v = k; return b; }));
+$('mvol').oninput = e => set({ mvol:+e.target.value }); makeMusic(); let lastM = {}; $('mus').onchange = e => { if (!e.target.checked) lastM[C.aud] = C.music; set({ music:e.target.checked ? lastM[C.aud] || AUD[C.aud].def.music : 'off' }); };
 $('copyC').onclick = async () => { try { await navigator.clipboard.writeText($('credit').textContent); toast('已複製，貼到 YouTube 說明欄就可以'); } catch (_) { const r = document.createRange(); r.selectNodeContents($('credit')); getSelection().removeAllRanges(); getSelection().addRange(r); toast('已選取這行字，請按複製'); } };
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 function tileDraw(o, now, i){
@@ -245,7 +245,7 @@ function choose(k, push = true){
   const R = document.documentElement.style; R.setProperty('--navy', A.accent); R.setProperty('--tint', A.panel); $('nowWho').src = ART[A.who + '開'];
   $('way').replaceChildren(...WAYS[k].map(([h, p]) => mk('div', {}, mk('h3', { textContent:h }), mk('p', { textContent:p })))); $('wayT').textContent = `帶${A.n}的方法`;
   if (push && location.hash !== '#' + k) history.pushState(null, '', '#' + k);
-  makeTiles(); pics0().then(() => { rebuild(false); syncUI(); mark(false); fonts(); }); scrollTo(0, 0);
+  trial = 0; makeTiles(); makeMusic(); pics0().then(() => { rebuild(false); syncUI(); mark(false); fonts(); }); scrollTo(0, 0);
 }
 async function pics0(){ for (const [k, u] of Object.entries(C.imgs)) if (!IMG[k]) try { IMG[k] = await loadImg(u); shade(k); } catch (_) { delete C.imgs[k]; } C.pics = C.pics.filter(p => IMG[p.key]); }
 const fromHash = () => { const k = location.hash.slice(1); choose(AUD[k] ? k : null, false); };

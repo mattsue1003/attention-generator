@@ -44,10 +44,10 @@ const AUD = {
     types:['find', 'cup', 'track', 'pass', 'go', 'change', 'light', 'switch', 'both', 'open'], def:{ lv:1, sec:12, ans:5, count:8, music:'wang' } },
   kid:{ n:'孩童', who:'孩', accent:'#c62a33', lit:'#ff9c9c', panel:'#ffe9a6', scene:'太空', pace:.86, lv:['學齡前', '低年級', '中高年級'], lvh:['約 4 到 6 歲，東西少、時間短。', '約國小一、二年級。', '約國小三年級以上，東西多、速度快。'],
     items:['小汽車', '小鴨', '恐龍', '火箭', '皮球', '小熊', '章魚', '機器人', '星星', '氣球', '蜜蜂', '禮物'], tint:['小汽車', '氣球', '星星', '雨傘'], use:'上課聽講、寫作業、過馬路，都要專心看', end:['你們好專心', '哪一題最好玩？\n想要專心的時候，\n你會怎麼做？'],
-    types:['find', 'cup', 'track', 'pass', 'go', 'shadow', 'change', 'light', 'switch', 'both'], def:{ lv:1, sec:8, ans:4, count:8, music:'riley' } },
+    types:['find', 'cup', 'track', 'pass', 'go', 'shadow', 'change', 'light', 'switch', 'both'], def:{ lv:1, sec:8, ans:4, count:8, music:'bee' } },
   idd:{ n:'成人智能障礙者', who:'友', accent:'#5a3ea6', lit:'#c4b0ff', panel:'#e6e0f6', scene:null, pace:1.35, label:true, lv:['一步一步', '標準', '進階'], lvh:['兩、三個選一個，慢慢來。', '三、四個選一個，每題規則都一樣。', '選項比較多，有時要選兩樣。'],
     items:['鑰匙', '錢包', '雨傘', '牙刷', '杯子', '手機', '鞋子', '背包', '毛巾', '帽子', '鬧鐘', '眼鏡', '腳踏車', '電扇'], tint:['雨傘', '帽子', '毛巾', '小汽車'], use:'過馬路、整理東西、做工作，都要專心看', end:['今天做得很好', '你最喜歡哪一題？\n出門的時候，\n你會看清楚什麼？'],
-    types:['match', 'use', 'find', 'go', 'cup', 'pass', 'change', 'light', 'open', 'track'], def:{ lv:0, sec:15, ans:6, count:6, music:'warm' } }
+    types:['match', 'use', 'find', 'go', 'cup', 'pass', 'change', 'light', 'open', 'track'], def:{ lv:0, sec:15, ans:6, count:6, music:'joy' } }
 };
 let A = AUD.elder;
 function setAud(k){ A = AUD[k] || AUD.elder; ACCENT = A.accent; LITA = A.lit; THEMES.white.panel = A.panel; }
@@ -348,9 +348,14 @@ function drawPage(x, p, t, theme, still){
 /* ---------- 音效：播放與 MP4 共用 ---------- */
 function pageSounds(p){ const s = []; if (p.kind === 'q') { s.push([.05, 'pop']); for (let i = 3; i >= 1; i--) if (p.think - i > .6) s.push([p.think - i, 'tick']); s.push(...(p.cues || []), [p.think, 'ding']); } else s.push([.05, 'soft'], ...(p.cues || [])); return s.filter(v => v[1] !== 'soft2'); }
 /* ---------- 背景音樂（檔案在 music/，要用時才載入；其餘為 Kevin MacLeod，CC BY 4.0） ---------- */
-/* 第三欄有值＝本站自己編曲演奏的老歌（曲：鄧雨賢，1944 年過世；不含歌詞、不用現成錄音） */
-const MUSIC = { four:['四季紅', '四季紅', 1], moon:['月夜愁', '月夜愁', 1], wang:['望春風', '望春風', 1], rain:['雨夜花', '雨夜花', 1], funk:['活潑放克', 'Funkorama'], warm:['溫暖輕快', 'Wholesome'], chill:['輕鬆自在', 'Chill Wave'], care:['無憂無慮', 'Carefree'], riley:['快樂散步', 'Life of Riley'] };
-const musicCredit = k => MUSIC[k][2] ? `音樂：〈${MUSIC[k][1]}〉，鄧雨賢作曲，注意力動畫教案生成器重新編曲（純演奏，無歌詞）` : `Music: "${MUSIC[k][1]}" by Kevin MacLeod (incompetech.com), licensed under CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ (edited to loop)`;
+/* 第三欄有值＝本站自己編曲演奏（值為曲的出處；原曲皆屬公有領域，不含歌詞、不用現成錄音）；第四欄＝只出現在哪一種對象的選單 */
+const DENG = '鄧雨賢作曲';
+const MUSIC = {
+  bee:['小蜜蜂', '小蜜蜂', '德國傳統曲調', 'kid'], star:['小星星', '小星星', '法國傳統曲調', 'kid'], tiger:['兩隻老虎', '兩隻老虎', '法國傳統曲調', 'kid'], farm:['王老先生有塊地', '王老先生有塊地', '美國傳統曲調', 'kid'],
+  joy:['歡樂頌', '歡樂頌', '貝多芬作曲', 'idd'], jasmine:['茉莉花', '茉莉花', '江蘇民謠', 'idd'], train:['丟丟銅仔', '丟丟銅仔', '宜蘭民謠', 'idd'], saints:['聖者進行曲', '聖者進行曲', '美國傳統歌曲', 'idd'],
+  four:['四季紅', '四季紅', DENG], moon:['月夜愁', '月夜愁', DENG], wang:['望春風', '望春風', DENG], rain:['雨夜花', '雨夜花', DENG], funk:['活潑放克', 'Funkorama'], warm:['溫暖輕快', 'Wholesome'], chill:['輕鬆自在', 'Chill Wave'], care:['無憂無慮', 'Carefree'], riley:['快樂散步', 'Life of Riley'] };
+const musicFor = k => Object.keys(MUSIC).filter(m => !MUSIC[m][3] || MUSIC[m][3] === k);
+const musicCredit = k => MUSIC[k][2] ? `音樂：〈${MUSIC[k][1]}〉，${MUSIC[k][2]}，注意力動畫教案生成器重新編曲（純演奏，無歌詞）` : `Music: "${MUSIC[k][1]}" by Kevin MacLeod (incompetech.com), licensed under CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ (edited to loop)`;
 const bgmVol = c => c.mvol / 100 * .8;
 async function bgmBuffer(ac, k){
   if (!window.BGM?.[k]) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = `music/${k}.js`; s.onload = ok; s.onerror = () => { s.remove(); no(new Error('音樂沒有載入')); }; document.head.append(s); });
